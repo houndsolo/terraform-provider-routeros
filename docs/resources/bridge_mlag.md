@@ -1,8 +1,11 @@
 # routeros_bridge_mlag (Resource)
+Legacy MLAG resource for RouterOS versions before 7.22. Use the `mlag_heartbeat`, `mlag_peer_port`, and `mlag_priority` attributes on `routeros_interface_bridge` for RouterOS 7.22 and newer. RouterOS 7.25 adds `mlag_init_delay` and `mlag_lacp_fallback`.
 
+To migrate, configure the bridge attributes and import the existing bridge if it is not already managed (`terraform import routeros_interface_bridge.bridge '*1'`, replacing `*1` with the bridge ID). Remove the legacy resource block and use `terraform state rm routeros_bridge_mlag.mlag` to forget its state. Do not use a moved block: the legacy singleton and the bridge have different state shapes. On RouterOS 7.22+, legacy refresh preserves state and emits a migration warning without querying the removed menu.
 
 ## Example Usage
 ```terraform
+# RouterOS versions before 7.22.
 resource "routeros_bridge_mlag" "mlag" {
   bridge    = "bridge1"
   peer_port = "stack-link"
