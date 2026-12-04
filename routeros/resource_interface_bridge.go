@@ -11,6 +11,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge"),
 		MetaId:           PropId(Id),
+		MetaSkipFields:   PropSkipFields("managed"),
 
 		KeyActualMtu: PropActualMtuRo,
 		"add_dhcp_option82": {
@@ -44,6 +45,12 @@ func ResourceInterfaceBridge() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment: PropCommentRw,
+		"dhcpv6_snooping": {
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Computed:    true,
+			Description: "Whether to enable DHCPv6 snooping on the bridge. Available since RouterOS 7.22.",
+		},
 		"dhcp_snooping": {
 			Type:     schema.TypeBool,
 			Optional: true,
@@ -221,6 +228,19 @@ func ResourceInterfaceBridge() *schema.Resource {
 			Description:      "Bridge-level MLAG heartbeat interval. Available in RouterOS starting from version 7.22.",
 			DiffSuppressFunc: TimeEqual,
 		},
+		"mlag_init_delay": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Computed:         true,
+			Description:      "After reboot, keep dual-connected bond slaves out of LACP until MLAG system IDs synchronize or this delay expires. Available since RouterOS 7.25.",
+			DiffSuppressFunc: TimeEqual,
+		},
+		"mlag_lacp_fallback": {
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Computed:    true,
+			Description: "Whether to revert to the local LACP system ID when the MLAG peer link is lost. Available since RouterOS 7.25.",
+		},
 		"mlag_peer_port": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -231,7 +251,8 @@ func ResourceInterfaceBridge() *schema.Resource {
 			Type:             schema.TypeInt,
 			Optional:         true,
 			Computed:         true,
-			Description:      "Bridge-level MLAG priority. Available in RouterOS starting from version 7.22.",
+			Description:      "Bridge-level MLAG priority. Lower values are preferred. Available since RouterOS 7.22.",
+			ValidateFunc:     validation.IntBetween(0, 255),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"port_cost_mode": {
@@ -347,21 +368,27 @@ func ResourceInterfaceBridge() *schema.Resource {
 	}
 
 	validateBridgeMlag := func(d *schema.ResourceData) diag.Diagnostics {
-		for _, field := range []string{"mlag_heartbeat", "mlag_peer_port", "mlag_priority"} {
-			if !d.GetRawConfig().GetAttr(field).IsNull() {
-				atLeast722, err := routerOSVersionAtLeast("7.22")
+		for _, group := range []struct {
+			version string
+			fields  []string
+		}{
+			{"7.22", []string{"mlag_heartbeat", "mlag_peer_port", "mlag_priority"}},
+			{"7.25", []string{"mlag_init_delay", "mlag_lacp_fallback"}},
+		} {
+			for _, field := range group.fields {
+				config := d.GetRawConfig()
+				if config.IsNull() || config.GetAttr(field).IsNull() {
+					continue
+				}
+				supported, err := routerOSVersionAtLeast(group.version)
 				if err != nil {
 					return diag.FromErr(err)
 				}
-
-				if !atLeast722 {
-					return diag.Errorf("bridge MLAG attributes require RouterOS 7.22 or newer; use routeros_bridge_mlag on older RouterOS versions")
+				if !supported {
+					return diag.Errorf("%s requires RouterOS %s or newer; use routeros_bridge_mlag for MLAG before RouterOS 7.22", field, group.version)
 				}
-
-				break
 			}
 		}
-
 		return nil
 	}
 

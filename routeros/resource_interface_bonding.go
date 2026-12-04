@@ -105,6 +105,20 @@ func ResourceInterfaceBonding() *schema.Resource {
 				"occurred in the network. LACP tries to adapt tothese changes providing failover.",
 			ValidateFunc: validation.StringInSlice([]string{"1sec", "30secs"}, false),
 		},
+		"lacp_system_id": {
+			Type:         schema.TypeString,
+			Optional:     true,
+			Computed:     true,
+			Description:  "LACP system MAC address used for negotiations. Available since RouterOS 7.21.",
+			ValidateFunc: validation.IsMACAddress,
+		},
+		"lacp_system_priority": {
+			Type:         schema.TypeInt,
+			Optional:     true,
+			Computed:     true,
+			Description:  "LACP system priority used for negotiations. Available since RouterOS 7.21.",
+			ValidateFunc: validation.IntBetween(0, 65535),
+		},
 		"lacp_user_key": {
 			Type:     schema.TypeInt,
 			Optional: true,

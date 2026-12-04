@@ -86,7 +86,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/bridge/port"),
 		MetaId:           PropId(Id),
 		MetaSkipFields: PropSkipFields("debug_info", "discard_transitions", "forward_transitions", "port_number",
-			"rx_bpdu", "rx_tc", "topology_changes", "tx_bpdu", "tx_tc"),
+			"rx_bpdu", "rx_tc", "topology_changes", "tx_bpdu", "tx_tc", "actual_path_cost", "managed"),
 
 		"nextid": {
 			Type:     schema.TypeString,
@@ -422,6 +422,18 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 				"Mainly used to limit unauthorized servers to provide malicious information for users. " +
 				"This property only has effect when dhcp-snooping is set to yes.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
+		"trusted_dhcpv6": {
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Computed:    true,
+			Description: "Whether to trust DHCPv6 server messages received on this port when DHCPv6 snooping is enabled.",
+		},
+		"trusted_arp": {
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Computed:    true,
+			Description: "Whether to trust ARP messages received on this port.",
 		},
 		"trusted_ra": {
 			Type:             schema.TypeBool,

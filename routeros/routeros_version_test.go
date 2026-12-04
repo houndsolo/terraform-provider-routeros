@@ -48,3 +48,13 @@ func TestRouterOSVersionAtLeastWithoutVersion(t *testing.T) {
 		t.Fatal("routerOSVersionAtLeast() expected error when RouterOSVersion is unset")
 	}
 }
+
+func TestParseRouterOSVersionInvalid(t *testing.T) {
+	for _, version := range []string{"", "0", "7.22.1.2", "7.256", "7.-1", "7.x", "7..2"} {
+		t.Run(version, func(t *testing.T) {
+			if _, err := parseRouterOSVersion(version); err == nil {
+				t.Fatalf("expected error for %q", version)
+			}
+		})
+	}
+}

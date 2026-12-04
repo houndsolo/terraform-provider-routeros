@@ -65,33 +65,44 @@ func ResourceInterfaceBridgeMlag() *schema.Resource {
 	}
 
 	readLegacyMlag := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-		diags := DefaultSystemRead(resSchema)(ctx, d, m)
-		if diags.HasError() {
-			return diags
-		}
-
 		atLeast722, err := routerOSVersionAtLeast("7.22")
 		if err != nil {
 			return diag.FromErr(err)
 		}
 
 		if atLeast722 {
-			diags = append(diags, diag.Diagnostic{
+			return diag.Diagnostics{{
 				Severity: diag.Warning,
 				Summary:  "routeros_bridge_mlag is legacy on RouterOS 7.22 and newer",
-				Detail:   "Manage MLAG through routeros_interface_bridge mlag_* attributes and migrate off routeros_bridge_mlag on RouterOS 7.22 and newer.",
-			})
+				Detail:   "Configure mlag_* attributes on routeros_interface_bridge, import the existing bridge if needed, and remove routeros_bridge_mlag from configuration and state. Refresh preserves the legacy state without querying the removed menu.",
+			}}
 		}
 
-		return diags
+		return DefaultSystemRead(resSchema)(ctx, d, m)
 	}
 
 	return &schema.Resource{
 		Description: "Legacy MLAG resource for RouterOS versions before 7.22. " +
-			"Use the `mlag_heartbeat`, `mlag_peer_port`, and `mlag_priority` attributes on `routeros_interface_bridge` for RouterOS 7.22 and newer.",
-		CreateContext: DefaultValidateCreate(resSchema, validateLegacyMlag),
-		ReadContext:   readLegacyMlag,
-		UpdateContext: DefaultValidateUpdate(resSchema, validateLegacyMlag),
+			"Use the `mlag_heartbeat`, `mlag_peer_port`, and `mlag_priority` attributes on `routeros_interface_bridge` for RouterOS 7.22 and newer. " +
+			"RouterOS 7.25 adds `mlag_init_delay` and `mlag_lacp_fallback`.\n\n" +
+			"To migrate, configure the bridge attributes and import the existing bridge if it is not already managed " +
+			"(`terraform import routeros_interface_bridge.bridge '*1'`, replacing `*1` with the bridge ID). " +
+			"Remove the legacy resource block and use `terraform state rm routeros_bridge_mlag.mlag` to forget its state. " +
+			"Do not use a moved block: the legacy singleton and the bridge have different state shapes. " +
+			"On RouterOS 7.22+, legacy refresh preserves state and emits a migration warning without querying the removed menu.",
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			if diags := validateLegacyMlag(d); diags.HasError() {
+				return diags
+			}
+			return DefaultSystemCreate(resSchema)(ctx, d, m)
+		},
+		ReadContext: readLegacyMlag,
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			if diags := validateLegacyMlag(d); diags.HasError() {
+				return diags
+			}
+			return DefaultSystemUpdate(resSchema)(ctx, d, m)
+		},
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

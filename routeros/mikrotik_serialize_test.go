@@ -59,7 +59,15 @@ var (
 	}
 )
 
+// Serialization applies version-dependent field mappings, so each fixture needs a version.
+func serializationTestVersion(t *testing.T) {
+	original := RouterOSVersion
+	RouterOSVersion = "7.25.2"
+	t.Cleanup(func() { RouterOSVersion = original })
+}
+
 func Test_mikrotikResourceDataToTerraform(t *testing.T) {
+	serializationTestVersion(t)
 
 	testItem := MikrotikItem{".id": "*39", "string": "string12345", "float": "0.01", "int": "10", "bool": "true"}
 
@@ -82,6 +90,7 @@ func Test_mikrotikResourceDataToTerraform(t *testing.T) {
 }
 
 func Test_terraformResourceDataToMikrotik(t *testing.T) {
+	serializationTestVersion(t)
 
 	expected := MikrotikItem{"string": "string12345", "float": "0.01", "int": "10", "bool": "yes"}
 
@@ -100,6 +109,7 @@ func Test_terraformResourceDataToMikrotik(t *testing.T) {
 }
 
 func Test_mikrotikResourceDataToTerraformDatasource(t *testing.T) {
+	serializationTestVersion(t)
 	testItems := []MikrotikItem{
 		{"string": "string12345", "float": "0.01", "int": "10", "bool": "yes"},
 		{"string": "12345string", "float": "0.02", "int": "20", "bool": "no"},

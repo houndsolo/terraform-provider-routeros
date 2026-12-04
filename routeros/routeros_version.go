@@ -7,18 +7,16 @@ import (
 )
 
 func parseRouterOSVersion(ros string) (version uint64, err error) {
-	for i, p := range strings.Split(strings.TrimSpace(ros), ".") {
-		var u uint64
-		if u, err = strconv.ParseUint(p, 10, 64); err != nil {
-			err = fmt.Errorf("RouterOS version parts parsing error, %v", err)
-			return
-		} else {
-			version += u << ((2 - i) * 8)
+	parts := strings.Split(strings.TrimSpace(ros), ".")
+	if len(parts) > 3 {
+		return 0, fmt.Errorf("RouterOS version must have at most three parts: %q", ros)
+	}
+	for i, p := range parts {
+		u, parseErr := strconv.ParseUint(p, 10, 8)
+		if parseErr != nil {
+			return 0, fmt.Errorf("RouterOS version parts parsing error: %w", parseErr)
 		}
-
-		if i > 3 {
-			break
-		}
+		version |= u << ((2 - i) * 8)
 	}
 
 	if version == 0 {
